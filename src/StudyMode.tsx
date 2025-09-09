@@ -12,6 +12,7 @@ import { VsChromeClose } from 'solid-icons/vs'
 import { Progress } from "./components/Progress";
 
 type StudyModeType = "eruption" | "notation" | "mixed";
+type ToothType = "primary" | "permanent" | "both";
 type StudySession = {
   id: string;
   correctAnswers: number;
@@ -23,6 +24,7 @@ type SavedSession = {
   currentIndex: number;
   showAnswer: boolean;
   studyType: StudyModeType;
+  toothType: ToothType;
   shuffledTeeth: ToothData[];
   correctAnswers: number;
   totalAnswered: number;
@@ -80,6 +82,7 @@ export default function StudyMode() {
   const [currentIndex, setCurrentIndex] = createSignal(0);
   const [showAnswer, setShowAnswer] = createSignal(false);
   const [studyType, setStudyType] = createSignal<StudyModeType>("eruption");
+  const [toothType, setToothType] = createSignal<ToothType>("both");
   const [shuffledTeeth, setShuffledTeeth] = createSignal<ToothData[]>([]);
   const [correctAnswers, setCorrectAnswers] = createSignal(0);
   const [totalAnswered, setTotalAnswered] = createSignal(0);
@@ -93,7 +96,13 @@ export default function StudyMode() {
   const progress = createMemo(() => ((currentIndex() + 1) / shuffledTeeth().length) * 100);
   const accuracy = createMemo(() => totalAnswered() > 0 ? (correctAnswers() / totalAnswered()) * 100 : 0);
 
-  const teeth = [primaryTeeth, permanentTeeth].flat();
+  const teeth = createMemo(() => {
+    let allTeeth = [primaryTeeth, permanentTeeth].flat();
+    if (toothType() === "primary") allTeeth = primaryTeeth;
+    else if (toothType() === "permanent") allTeeth = permanentTeeth;
+    // Filter to only left side to avoid repetitive questions
+    return allTeeth.filter(tooth => tooth.side === "left");
+  });
 
   // Save current session to localStorage
   const saveCurrentSession = () => {
@@ -102,6 +111,7 @@ export default function StudyMode() {
         currentIndex: currentIndex(),
         showAnswer: showAnswer(),
         studyType: studyType(),
+        toothType: toothType(),
         shuffledTeeth: shuffledTeeth(),
         correctAnswers: correctAnswers(),
         totalAnswered: totalAnswered(),
@@ -113,7 +123,7 @@ export default function StudyMode() {
 
   // Initialize session
   const startNewSession = () => {
-    const shuffled = teeth.sort(() => Math.random() - 0.5);
+    const shuffled = [...teeth()].sort(() => Math.random() - 0.5);
     setShuffledTeeth(shuffled);
     setCurrentIndex(0);
     setShowAnswer(false);
@@ -127,6 +137,7 @@ export default function StudyMode() {
       currentIndex: 0,
       showAnswer: false,
       studyType: studyType(),
+      toothType: toothType(),
       shuffledTeeth: shuffled,
       correctAnswers: 0,
       totalAnswered: 0,
@@ -231,6 +242,7 @@ export default function StudyMode() {
       setCurrentIndex(savedSession.currentIndex);
       setShowAnswer(savedSession.showAnswer);
       setStudyType(savedSession.studyType);
+      setToothType(savedSession.toothType);
       setShuffledTeeth(savedSession.shuffledTeeth);
       setCorrectAnswers(savedSession.correctAnswers);
       setTotalAnswered(savedSession.totalAnswered);
@@ -342,16 +354,40 @@ export default function StudyMode() {
                 { key: "notation", label: "Tooth Notation", icon: FiTarget, desc: "Master numbering systems" },
                 { key: "mixed", label: "Mixed Review", icon: FaSolidBrain, desc: "Comprehensive knowledge test" },
               ].map(({ key, label, icon: Icon }) => (
-                 <Button
-                   variant={studyType() === key ? "default" : "outline"}
-                   size="sm"
-                   onClick={() => {
-                     setStudyType(key as StudyModeType);
-                     saveCurrentSession();
-                   }}
-                   class="flex items-center gap-2 min-w-[140px] justify-start"
-                 >
+                <Button
+                  variant={studyType() === key ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setStudyType(key as StudyModeType);
+                    saveCurrentSession();
+                  }}
+                  class="flex items-center gap-2 min-w-[140px] justify-start"
+                >
                   <Icon class="h-4 w-4" />
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* Tooth Type Selector */}
+          <div>
+            <label class="text-sm font-medium mb-2 block">Tooth Type</label>
+            <div class="flex flex-wrap gap-2">
+              {[
+                { key: "primary", label: "Primary Teeth", desc: "Baby teeth" },
+                { key: "permanent", label: "Permanent Teeth", desc: "Adult teeth" },
+                { key: "both", label: "Both", desc: "All teeth" },
+              ].map(({ key, label }) => (
+                <Button
+                  variant={toothType() === key ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setToothType(key as ToothType);
+                    startNewSession();
+                  }}
+                  class="flex items-center gap-2 min-w-[120px] justify-start"
+                >
                   {label}
                 </Button>
               ))}
@@ -421,11 +457,11 @@ export default function StudyMode() {
                   </span>
                   <span>{currentTooth()?.name}</span>
                 </CardTitle>
-                <div class="flex gap-2">
-                  <Badge variant="outline">
-                    {currentTooth()?.side}
-                  </Badge>
-                </div>
+                {/* <div class="flex gap-2"> */}
+                {/* <Badge variant="outline"> */}
+                {/*   {currentTooth()?.side} */}
+                {/* </Badge> */}
+                {/* </div> */}
               </div>
             </div>
           </CardHeader>
